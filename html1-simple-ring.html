@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ejecución presupuestaria</title>
+<style>
+  :root {
+    --bg-0: #0a0c10;
+    --bg-1: #12161f;
+    --ink: #f4f7fb;
+    --muted: #9aa6b8;
+    --track: #2a3140;
+    --accent: #5eb0ff;
+    --ok: #3dd68c;
+    --warn: #f0b429;
+    --over: #ff6b6b;
+    --card-border: rgba(148, 163, 184, 0.12);
+    --ring-w: 7;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background:
+      radial-gradient(120% 90% at 50% 0%, #1a2436 0%, transparent 55%),
+      radial-gradient(80% 60% at 50% 100%, rgba(94, 176, 255, 0.08) 0%, transparent 50%),
+      linear-gradient(180deg, var(--bg-1), var(--bg-0));
+    font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2.5vmin 3vmin;
+    gap: 0.8vmin;
+    min-height: 0;
+  }
+  .eyebrow {
+    flex: 0 0 auto;
+    font-size: clamp(10px, 2vmin, 13px);
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .ring-container {
+    position: relative;
+    flex: 1 1 auto;
+    width: min(62vmin, 52vh, 300px);
+    height: min(62vmin, 52vh, 300px);
+    max-width: 100%;
+    aspect-ratio: 1;
+    margin: 0.4vmin 0;
+    min-height: 0;
+  }
+  .ring-container::before {
+    content: "";
+    position: absolute;
+    inset: 12%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 40%, rgba(94, 176, 255, 0.12), transparent 70%);
+    pointer-events: none;
+  }
+  .card.is-over .ring-container::before {
+    background: radial-gradient(circle at 50% 40%, rgba(255, 107, 107, 0.14), transparent 70%);
+  }
+  svg.ring {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+    filter: drop-shadow(0 0 18px rgba(94, 176, 255, 0.18));
+  }
+  .card.is-over svg.ring {
+    filter: drop-shadow(0 0 18px rgba(255, 107, 107, 0.22));
+  }
+  .bg-ring { fill: none; stroke: var(--track); stroke-width: var(--ring-w); }
+  .progress-ring {
+    fill: none;
+    stroke: url(#progressGradient);
+    stroke-width: var(--ring-w);
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .overflow-ring {
+    fill: none;
+    stroke: url(#overflowGradient);
+    stroke-width: var(--ring-w);
+    stroke-linecap: round;
+    opacity: 0;
+    transition: stroke-dashoffset 0.85s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+  }
+  .center-text {
+    position: absolute;
+    top: 48%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    width: 72%;
+  }
+  .value {
+    font-size: clamp(22px, 7vmin, 44px);
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .value .sym { font-size: 0.72em; font-weight: 600; color: var(--accent); margin-right: 0.06em; vertical-align: 0.08em; }
+  .value .num { color: var(--ink); }
+  .value .unit { font-size: 0.55em; font-weight: 700; color: var(--accent); margin-left: 0.08em; vertical-align: 0.18em; }
+  .sub { margin-top: 1vmin; font-size: clamp(11px, 2.4vmin, 15px); font-weight: 600; color: var(--muted); }
+  .sub .of { font-weight: 500; opacity: 0.85; margin-right: 0.25em; }
+  .meta { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 0.35vmin; }
+  .percent {
+    font-size: clamp(22px, 5.5vmin, 36px);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .overflow-note {
+    min-height: 1.2em;
+    font-size: clamp(11px, 2.2vmin, 14px);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--over);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+  .card.is-over .overflow-note { opacity: 1; }
+  .label {
+    font-size: clamp(10px, 2vmin, 13px);
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .footer {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 4vmin;
+    margin-top: 0.8vmin;
+    font-size: clamp(11px, 2.2vmin, 14px);
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .footer .metric { display: flex; flex-direction: row; align-items: baseline; gap: 0.6em; white-space: nowrap; }
+  .footer .metric span {
+    font-size: clamp(14px, 3.2vmin, 20px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .footer .metric.remaining span { color: var(--ok); }
+  .footer .metric.spent span { color: var(--accent); }
+  .card.is-warn .percent, .card.is-warn .value .sym, .card.is-warn .value .unit,
+  .card.is-warn .footer .metric.spent span { color: var(--warn); }
+  .card.is-over .percent, .card.is-over .value .sym, .card.is-over .value .unit,
+  .card.is-over .footer .metric.spent span { color: var(--over); }
+  .card.is-over .footer .metric.remaining span { color: var(--over); }
+  .error {
+    color: #ffb4b4;
+    background: rgba(255, 107, 107, 0.12);
+    border: 1px solid rgba(255, 107, 107, 0.35);
+    border-radius: 12px;
+    padding: 20px 24px;
+    font-size: 14px;
+    max-width: 420px;
+  }
+</style>
+</head>
+<body>
+<div class="card" id="app">
+  <div class="eyebrow">Presupuesto</div>
+  <div class="ring-container">
+    <svg class="ring" viewBox="0 0 100 100" aria-hidden="true">
+      <defs>
+        <linearGradient id="progressGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#5eb0ff"/>
+          <stop offset="100%" stop-color="#3b82f6"/>
+        </linearGradient>
+        <linearGradient id="overflowGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#ff8a8a"/>
+          <stop offset="100%" stop-color="#ff6b6b"/>
+        </linearGradient>
+      </defs>
+      <circle class="bg-ring" cx="50" cy="50" r="42"></circle>
+      <circle class="progress-ring" cx="50" cy="50" r="42"></circle>
+      <circle class="overflow-ring" cx="50" cy="50" r="42"></circle>
+    </svg>
+    <div class="center-text">
+      <div class="value" id="spentText"><span class="sym">$</span><span class="num">0</span></div>
+      <div class="sub" id="budgetText"><span class="of">de</span>$0</div>
+    </div>
+  </div>
+  <div class="meta">
+    <div class="percent" id="percentText">0%</div>
+    <div class="overflow-note" id="overflowNote"></div>
+    <div class="label">Ejecución</div>
+  </div>
+  <div class="footer">
+    <div class="metric spent">Gasto <span id="spentFooter">$0</span></div>
+    <div class="metric remaining"><span id="remainingLabel">Restante</span> <span id="remainingFooter">$0</span></div>
+  </div>
+</div>
+<script type="application/json" id="fm-json">__JSON__</script>
+<script>
+function symbol(c) { if (c==="USD") return "$"; if (c==="EUR") return "€"; if (c==="GBP") return "£"; return (c||"USD")+" "; }
+function formatParts(num,currency){var sym=symbol(currency||"USD");num=Number(num)||0;var unit="",value;if(Math.abs(num)>=1e9){value=(num/1e9).toFixed(2).replace(/\.00$/,"");unit="B";}else if(Math.abs(num)>=1e6){value=(num/1e6).toFixed(2).replace(/\.00$/,"");unit="M";}else if(Math.abs(num)>=1e3){value=(num/1e3).toFixed(0);unit="K";}else{value=num.toLocaleString();}return{sym:sym,value:value,unit:unit,text:sym+value+unit};}
+function moneyHTML(n,c){var p=formatParts(n,c);return'<span class="sym">'+p.sym+'</span><span class="num">'+p.value+'</span>'+(p.unit?'<span class="unit">'+p.unit+'</span>':"");}
+function toNum(v){if(v===null||v===undefined||v==="")return 0;if(typeof v==="number")return isFinite(v)?v:0;var s=String(v).trim().replace(/\s/g,"");if(s.indexOf(",")>=0&&s.indexOf(".")<0)s=s.replace(",",".");else s=s.replace(/,/g,"");var n=Number(s);return isFinite(n)?n:0;}
+function formatPct(ratio){var pct=ratio*100;if(!isFinite(pct))return"0%";if(pct===0)return"0%";if(Math.abs(pct)<0.01)return"<0.01%";if(Math.abs(pct)<1)return pct.toFixed(2)+"%";if(Math.abs(pct)<10)return pct.toFixed(1)+"%";return Math.round(pct)+"%";}
+function executionRatio(data,spent,budget){if(Object.prototype.hasOwnProperty.call(data,"execution")&&data.execution!==null&&String(data.execution).trim()!=="")return toNum(data.execution);return budget>0?spent/budget:0;}
+function updateChart(data){var spent=toNum(data.spent),budget=toNum(data.budget),currency=data.currency||"USD",percent=executionRatio(data,spent,budget),remaining=budget-spent,overflowPct=Math.max(0,percent-1),radius=42,circumference=2*Math.PI*radius,base=document.querySelector(".progress-ring"),overflow=document.querySelector(".overflow-ring");base.style.strokeDasharray=String(circumference);overflow.style.strokeDasharray=String(circumference);var app=document.getElementById("app");app.classList.remove("is-warn","is-over");if(percent<=1){base.style.strokeDashoffset=String(circumference*(1-Math.max(0,percent)));overflow.style.strokeDashoffset=String(circumference);overflow.style.opacity="0";if(percent>=0.85)app.classList.add("is-warn");document.getElementById("overflowNote").textContent="";document.getElementById("remainingLabel").textContent="Restante";document.getElementById("remainingFooter").innerText=formatParts(remaining,currency).text;}else{base.style.strokeDashoffset="0";overflow.style.strokeDashoffset=String(circumference*(1-Math.min(overflowPct,1)));overflow.style.opacity="1";app.classList.add("is-over");document.getElementById("overflowNote").textContent="+"+formatPct(overflowPct).replace("%","")+"% de más";document.getElementById("remainingLabel").textContent="Excedido";document.getElementById("remainingFooter").innerText=formatParts(Math.abs(remaining),currency).text;}document.getElementById("spentText").innerHTML=moneyHTML(spent,currency);document.getElementById("budgetText").innerHTML='<span class="of">de</span>'+formatParts(budget,currency).text;document.getElementById("spentFooter").innerText=formatParts(spent,currency).text;document.getElementById("percentText").innerText=formatPct(percent);}
+try{var jsonText=document.getElementById("fm-json").textContent.trim();if(!jsonText)throw new Error("JSON no inyectado.");updateChart(JSON.parse(jsonText));}catch(e){document.getElementById("app").innerHTML='<div class="error">Error: '+e.message+"</div>";}
+</script>
+</body>
+</html>

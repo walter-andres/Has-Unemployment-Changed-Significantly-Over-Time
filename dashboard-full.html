@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #eef2f7;
+    --card: #ffffff;
+    --text: #111827;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --green: #059669;
+    --green-soft: #ecfdf5;
+    --orange: #ea580c;
+    --orange-soft: #fff7ed;
+    --blue: #2563eb;
+    --blue-soft: #eff6ff;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 16px;
+    min-height: 100vh;
+  }
+
+  .header {
+    margin-bottom: 16px;
+  }
+
+  .header h1 {
+    font-size: clamp(18px, 2.5vw, 24px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .header p {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  /* ── KPI strip ── */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .kpi {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 14px 16px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+    border: 1px solid var(--border);
+  }
+
+  .kpi-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .kpi-value {
+    font-size: clamp(16px, 2vw, 22px);
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .kpi-value.green { color: var(--green); }
+  .kpi-value.orange { color: var(--orange); }
+  .kpi-value.blue { color: var(--blue); }
+
+  /* ── Main grid ── */
+  .dashboard {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+
+  .card {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+    border: 1px solid var(--border);
+    min-width: 0;
+  }
+
+  .card-wide {
+    grid-column: 1 / -1;
+  }
+
+  .card-hero {
+    grid-column: 1 / -1;
+    background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  }
+
+  .title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 14px;
+  }
+
+  .flex {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .big-number {
+    font-size: clamp(24px, 4vw, 34px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+
+  .sub {
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 6px;
+  }
+
+  .pct-pill {
+    display: inline-block;
+    margin-top: 10px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    background: var(--green-soft);
+    color: var(--green);
+  }
+
+  .chart-container {
+    width: 120px;
+    height: 120px;
+    flex-shrink: 0;
+  }
+
+  .green { color: var(--green); }
+  .orange { color: var(--orange); }
+
+  .chart-wrap {
+    position: relative;
+    width: 100%;
+    height: clamp(320px, 50vh, 520px);
+  }
+
+  .error-box {
+    background: #fef2f2;
+    color: #b91c1c;
+    padding: 20px;
+    border-radius: 12px;
+    font-size: 14px;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 900px) {
+    .kpi-strip {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    .dashboard {
+      grid-template-columns: 1fr;
+    }
+    .card-wide, .card-hero {
+      grid-column: 1;
+    }
+  }
+
+  @media (max-width: 480px) {
+    body { padding: 12px; }
+    .kpi-strip {
+      grid-template-columns: 1fr 1fr;
+    }
+    .chart-container {
+      width: 100px;
+      height: 100px;
+    }
+    .flex {
+      flex-direction: row;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Budget Dashboard</h1>
+  <p id="subtitle">Project execution overview</p>
+</div>
+
+<div class="kpi-strip">
+  <div class="kpi">
+    <div class="kpi-label">Total Budget</div>
+    <div class="kpi-value blue" id="kpiBudget">—</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Executed</div>
+    <div class="kpi-value green" id="kpiExecuted">—</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Remaining</div>
+    <div class="kpi-value orange" id="kpiRemaining">—</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Execution</div>
+    <div class="kpi-value green" id="kpiPct">—</div>
+  </div>
+</div>
+
+<div class="dashboard" id="dashboard">
+
+  <div class="card card-hero">
+    <div class="title">Total Budget</div>
+    <div class="flex">
+      <div>
+        <div class="big-number green" id="totalBudget">—</div>
+        <div class="sub" id="totalExecuted">Executed: —</div>
+        <div class="pct-pill" id="totalPctPill">0% executed</div>
+      </div>
+      <div class="chart-container">
+        <canvas id="chartTotal"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="title">Labor Budget</div>
+    <div class="flex">
+      <div>
+        <div class="big-number green" id="laborBudget">—</div>
+        <div class="sub" id="laborExecuted">Executed: —</div>
+      </div>
+      <div class="chart-container">
+        <canvas id="chartLabor"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="title">Material Budget</div>
+    <div class="flex">
+      <div>
+        <div class="big-number orange" id="materialBudget">—</div>
+        <div class="sub" id="materialExecuted">Executed: —</div>
+      </div>
+      <div class="chart-container">
+        <canvas id="chartMaterial"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="card card-wide">
+    <div class="title">Categories vs Budget</div>
+    <div class="chart-wrap">
+      <canvas id="chartCategories"></canvas>
+    </div>
+  </div>
+
+</div>
+
+<script type="application/json" id="fm-json">__JSON__</script>
+
+<script>
+(function () {
+
+  function formatMoney(n) {
+    n = Number(n) || 0;
+    if (n >= 1e9) return '$' + (n / 1e9).toFixed(2).replace(/\.00$/, '') + 'B';
+    if (n >= 1e6) return '$' + (n / 1e6).toFixed(2).replace(/\.00$/, '') + 'M';
+    if (n >= 1e3) return '$' + (n / 1e3).toFixed(0) + 'K';
+    return '$' + n.toLocaleString();
+  }
+
+  function getPct(item) {
+    var budget = Number(item.budget) || 0;
+    var executed = Number(item.executed) || 0;
+    var pct = Number(item.pct) || 0;
+    if (pct <= 0 && budget > 0) pct = (executed / budget) * 100;
+    return pct;
+  }
+
+  function formatPct(n) {
+    n = Number(n) || 0;
+    if (n > 0 && n < 1) return n.toFixed(2);
+    if (n < 10 && n > 0) return n.toFixed(2);
+    return Math.round(n);
+  }
+
+  function shortLabel(text, max) {
+    text = String(text || '');
+    return text.length <= max ? text : text.substring(0, max - 1) + '…';
+  }
+
+  function showError(msg) {
+    document.body.innerHTML = '<div class="error-box"><strong>Error:</strong> ' + msg + '</div>';
+  }
+
+  try {
+    var jsonText = document.getElementById('fm-json').textContent.trim();
+    if (!jsonText) {
+      throw new Error('JSON not injected. Run fnJSON in FileMaker.');
+    }
+
+    var DATA = JSON.parse(jsonText);
+    DATA.total = DATA.total || { budget: 0, executed: 0, pct: 0 };
+    DATA.labor = DATA.labor || { budget: 0, executed: 0, pct: 0 };
+    DATA.material = DATA.material || { budget: 0, executed: 0, pct: 0 };
+    DATA.categories = DATA.categories || { labels: [], budget: [], executed: [] };
+
+    var totalPct = getPct(DATA.total);
+    var laborPct = getPct(DATA.labor);
+    var materialPct = getPct(DATA.material);
+    var remaining = Math.max(0, DATA.total.budget - DATA.total.executed);
+
+    document.getElementById('subtitle').textContent =
+      DATA.categories.labels.length + ' categories · Live from FileMaker';
+
+    document.getElementById('kpiBudget').textContent = formatMoney(DATA.total.budget);
+    document.getElementById('kpiExecuted').textContent = formatMoney(DATA.total.executed);
+    document.getElementById('kpiRemaining').textContent = formatMoney(remaining);
+    document.getElementById('kpiPct').textContent = formatPct(totalPct) + '%';
+
+    document.getElementById('totalBudget').textContent = formatMoney(DATA.total.budget);
+    document.getElementById('totalExecuted').textContent = 'Executed: ' + formatMoney(DATA.total.executed);
+    document.getElementById('totalPctPill').textContent = formatPct(totalPct) + '% executed';
+
+    document.getElementById('laborBudget').textContent = formatMoney(DATA.labor.budget);
+    document.getElementById('laborExecuted').textContent = 'Executed: ' + formatMoney(DATA.labor.executed);
+
+    document.getElementById('materialBudget').textContent = formatMoney(DATA.material.budget);
+    document.getElementById('materialExecuted').textContent = 'Executed: ' + formatMoney(DATA.material.executed);
+
+    if (typeof Chart === 'undefined') throw new Error('Chart.js did not load.');
+
+    var centerTextPlugin = {
+      id: 'centerText',
+      beforeDraw: function (chart) {
+        var value = chart.config.data.datasets[0].data[0];
+        var ctx = chart.ctx;
+        var w = chart.width;
+        var h = chart.height;
+        ctx.save();
+        ctx.font = 'bold ' + Math.round(h / 5) + 'px sans-serif';
+        ctx.fillStyle = '#111827';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(formatPct(value) + '%', w / 2, h / 2);
+        ctx.restore();
+      }
+    };
+
+    function createDonut(id, value, color) {
+      var pct = Math.min(100, Math.max(0, Number(value) || 0));
+      var visual = pct > 0 && pct < 1 ? 1 : pct;
+      new Chart(document.getElementById(id), {
+        type: 'doughnut',
+        data: {
+          datasets: [{
+            data: [visual, 100 - visual],
+            backgroundColor: [color, '#e5e7eb'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          cutout: '72%',
+          responsive: true,
+          maintainAspectRatio: true,
+          plugins: { legend: { display: false }, tooltip: { enabled: false } }
+        },
+        plugins: [centerTextPlugin]
+      });
+    }
+
+    createDonut('chartTotal', totalPct, '#10b981');
+    createDonut('chartLabor', laborPct, '#22c55e');
+    createDonut('chartMaterial', materialPct, '#f97316');
+
+    var labels = DATA.categories.labels || [];
+    var budget = DATA.categories.budget || [];
+    var executed = DATA.categories.executed || [];
+    var shortLabels = labels.map(function (l) { return shortLabel(l, 28); });
+
+    new Chart(document.getElementById('chartCategories'), {
+      type: 'bar',
+      data: {
+        labels: shortLabels,
+        datasets: [
+          {
+            label: 'Executed',
+            data: executed,
+            backgroundColor: '#2563eb',
+            borderRadius: 4
+          },
+          {
+            label: 'Budget',
+            data: budget,
+            backgroundColor: '#bfdbfe',
+            borderRadius: 4
+          }
+        ]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'top' },
+          tooltip: {
+            callbacks: {
+              title: function (items) {
+                var i = items[0].dataIndex;
+                return labels[i] || items[0].label;
+              },
+              label: function (ctx) {
+                return ctx.dataset.label + ': ' + formatMoney(ctx.raw);
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: { color: '#f3f4f6' },
+            ticks: {
+              callback: function (v) { return formatMoney(v); },
+              maxTicksLimit: 6
+            }
+          },
+          y: {
+            grid: { display: false },
+            ticks: { font: { size: 11 } }
+          }
+        }
+      }
+    });
+
+  } catch (e) {
+    showError(e.message);
+  }
+
+})();
+</script>
+</body>
+</html>

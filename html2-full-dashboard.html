@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard presupuestario</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg-0: #0a0c10;
+    --bg-1: #12161f;
+    --ink: #f4f7fb;
+    --muted: #9aa6b8;
+    --track: #2a3140;
+    --accent: #5eb0ff;
+    --ok: #3dd68c;
+    --warn: #f0b429;
+    --over: #ff6b6b;
+    --card-border: rgba(148, 163, 184, 0.12);
+    --card-bg: rgba(18, 22, 31, 0.92);
+    --glow: rgba(94, 176, 255, 0.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    min-height: 100%;
+    background:
+      radial-gradient(120% 90% at 50% 0%, #1a2436 0%, transparent 55%),
+      radial-gradient(80% 60% at 50% 100%, rgba(94, 176, 255, 0.08) 0%, transparent 50%),
+      linear-gradient(180deg, var(--bg-1), var(--bg-0));
+    font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    padding: 16px;
+  }
+  .header { margin-bottom: 16px; }
+  .header h1 {
+    font-size: clamp(18px, 2.5vw, 24px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .header p {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 4px;
+    letter-spacing: 0.02em;
+  }
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .kpi, .card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28);
+    backdrop-filter: blur(8px);
+  }
+  .kpi {
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .kpi-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .kpi-value {
+    font-size: clamp(16px, 2vw, 22px);
+    font-weight: 700;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi-value.accent { color: var(--accent); }
+  .kpi-value.ok { color: var(--ok); }
+  .kpi-value.warn { color: var(--warn); }
+  .dashboard {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+  .card {
+    border-radius: 16px;
+    padding: 20px;
+    min-width: 0;
+  }
+  .card-wide { grid-column: 1 / -1; }
+  .card-hero {
+    grid-column: 1 / -1;
+    background:
+      linear-gradient(135deg, rgba(26, 36, 54, 0.95) 0%, rgba(18, 22, 31, 0.98) 100%);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(94, 176, 255, 0.08);
+  }
+  .title, .eyebrow-sm {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    margin-bottom: 14px;
+  }
+  .flex {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .big-number {
+    font-size: clamp(24px, 4vw, 34px);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 6px; font-weight: 600; }
+  .pct-pill {
+    display: inline-block;
+    margin-top: 10px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    background: rgba(94, 176, 255, 0.14);
+    color: var(--accent);
+    letter-spacing: 0.02em;
+  }
+  .accent { color: var(--accent); }
+  .ok { color: var(--ok); }
+  .warn { color: var(--warn); }
+  .chart-container {
+    width: 120px;
+    height: 120px;
+    flex-shrink: 0;
+    filter: drop-shadow(0 0 12px var(--glow));
+  }
+  .chart-wrap {
+    position: relative;
+    width: 100%;
+    height: clamp(320px, 50vh, 520px);
+  }
+  .error {
+    color: #ffb4b4;
+    background: rgba(255, 107, 107, 0.12);
+    border: 1px solid rgba(255, 107, 107, 0.35);
+    border-radius: 12px;
+    padding: 20px 24px;
+    font-size: 14px;
+  }
+  @media (max-width: 900px) {
+    .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+    .dashboard { grid-template-columns: 1fr; }
+    .card-wide, .card-hero { grid-column: 1; }
+  }
+  @media (max-width: 480px) {
+    body { padding: 12px; }
+    .chart-container { width: 100px; height: 100px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Dashboard Presupuestario</h1>
+  <p id="subtitle">Resumen de ejecución</p>
+</div>
+
+<div class="kpi-strip">
+  <div class="kpi">
+    <div class="kpi-label">Presupuesto total</div>
+    <div class="kpi-value accent" id="kpiBudget">—</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Ejecutado</div>
+    <div class="kpi-value ok" id="kpiExecuted">—</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Restante</div>
+    <div class="kpi-value warn" id="kpiRemaining">—</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Ejecución</div>
+    <div class="kpi-value accent" id="kpiPct">—</div>
+  </div>
+</div>
+
+<div class="dashboard" id="dashboard">
+
+  <div class="card card-hero">
+    <div class="title">Presupuesto total</div>
+    <div class="flex">
+      <div>
+        <div class="big-number accent" id="totalBudget">—</div>
+        <div class="sub" id="totalExecuted">Ejecutado: —</div>
+        <div class="pct-pill" id="totalPctPill">0% ejecutado</div>
+      </div>
+      <div class="chart-container">
+        <canvas id="chartTotal"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="title">Mano de obra</div>
+    <div class="flex">
+      <div>
+        <div class="big-number ok" id="laborBudget">—</div>
+        <div class="sub" id="laborExecuted">Ejecutado: —</div>
+      </div>
+      <div class="chart-container">
+        <canvas id="chartLabor"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="title">Materiales</div>
+    <div class="flex">
+      <div>
+        <div class="big-number warn" id="materialBudget">—</div>
+        <div class="sub" id="materialExecuted">Ejecutado: —</div>
+      </div>
+      <div class="chart-container">
+        <canvas id="chartMaterial"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="card card-wide">
+    <div class="title">Categorías vs presupuesto</div>
+    <div class="chart-wrap">
+      <canvas id="chartCategories"></canvas>
+    </div>
+  </div>
+
+</div>
+
+<script type="application/json" id="fm-json">__JSON__</script>
+
+<script>
+(function () {
+
+  var C = {
+    ink: '#f4f7fb',
+    muted: '#9aa6b8',
+    track: '#2a3140',
+    accent: '#5eb0ff',
+    accentSoft: 'rgba(94, 176, 255, 0.28)',
+    ok: '#3dd68c',
+    warn: '#f0b429'
+  };
+
+  function formatMoney(n) {
+    n = Number(n) || 0;
+    if (n >= 1e9) return '$' + (n / 1e9).toFixed(2).replace(/\.00$/, '') + 'B';
+    if (n >= 1e6) return '$' + (n / 1e6).toFixed(2).replace(/\.00$/, '') + 'M';
+    if (n >= 1e3) return '$' + (n / 1e3).toFixed(0) + 'K';
+    return '$' + n.toLocaleString();
+  }
+
+  function getPct(item) {
+    var budget = Number(item.budget) || 0;
+    var executed = Number(item.executed) || 0;
+    var pct = Number(item.pct) || 0;
+    if (pct <= 0 && budget > 0) pct = (executed / budget) * 100;
+    return pct;
+  }
+
+  function formatPct(n) {
+    n = Number(n) || 0;
+    if (n > 0 && n < 0.01) return '<0.01';
+    if (n > 0 && n < 1) return n.toFixed(2);
+    if (n < 10 && n > 0) return n.toFixed(2);
+    return Math.round(n);
+  }
+
+  function shortLabel(text, max) {
+    text = String(text || '');
+    return text.length <= max ? text : text.substring(0, max - 1) + '…';
+  }
+
+  function showError(msg) {
+    document.body.innerHTML = '<div class="error"><strong>Error:</strong> ' + msg + '</div>';
+  }
+
+  try {
+    var jsonText = document.getElementById('fm-json').textContent.trim();
+    if (!jsonText) {
+      throw new Error('JSON no inyectado. Ejecute fnJSON en FileMaker.');
+    }
+
+    var DATA = JSON.parse(jsonText);
+    DATA.total = DATA.total || { budget: 0, executed: 0, pct: 0 };
+    DATA.labor = DATA.labor || { budget: 0, executed: 0, pct: 0 };
+    DATA.material = DATA.material || { budget: 0, executed: 0, pct: 0 };
+    DATA.categories = DATA.categories || { labels: [], budget: [], executed: [] };
+
+    var totalPct = getPct(DATA.total);
+    var laborPct = getPct(DATA.labor);
+    var materialPct = getPct(DATA.material);
+    var remaining = Math.max(0, DATA.total.budget - DATA.total.executed);
+
+    document.getElementById('subtitle').textContent =
+      DATA.categories.labels.length + ' categorías · FileMaker';
+
+    document.getElementById('kpiBudget').textContent = formatMoney(DATA.total.budget);
+    document.getElementById('kpiExecuted').textContent = formatMoney(DATA.total.executed);
+    document.getElementById('kpiRemaining').textContent = formatMoney(remaining);
+    document.getElementById('kpiPct').textContent = formatPct(totalPct) + '%';
+
+    document.getElementById('totalBudget').textContent = formatMoney(DATA.total.budget);
+    document.getElementById('totalExecuted').textContent = 'Ejecutado: ' + formatMoney(DATA.total.executed);
+    document.getElementById('totalPctPill').textContent = formatPct(totalPct) + '% ejecutado';
+
+    document.getElementById('laborBudget').textContent = formatMoney(DATA.labor.budget);
+    document.getElementById('laborExecuted').textContent = 'Ejecutado: ' + formatMoney(DATA.labor.executed);
+
+    document.getElementById('materialBudget').textContent = formatMoney(DATA.material.budget);
+    document.getElementById('materialExecuted').textContent = 'Ejecutado: ' + formatMoney(DATA.material.executed);
+
+    if (typeof Chart === 'undefined') throw new Error('Chart.js no cargó.');
+
+    Chart.defaults.color = C.muted;
+    Chart.defaults.borderColor = C.track;
+
+    var centerTextPlugin = {
+      id: 'centerText',
+      beforeDraw: function (chart) {
+        var value = chart.config.data.datasets[0].data[0];
+        var ctx = chart.ctx;
+        ctx.save();
+        ctx.font = 'bold ' + Math.round(chart.height / 5) + 'px sans-serif';
+        ctx.fillStyle = C.ink;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(formatPct(value) + '%', chart.width / 2, chart.height / 2);
+        ctx.restore();
+      }
+    };
+
+    function createDonut(id, value, color, trackColor) {
+      var pct = Math.min(100, Math.max(0, Number(value) || 0));
+      var visual = pct > 0 && pct < 1 ? 1 : pct;
+      new Chart(document.getElementById(id), {
+        type: 'doughnut',
+        data: {
+          datasets: [{
+            data: [visual, 100 - visual],
+            backgroundColor: [color, trackColor || C.track],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          cutout: '72%',
+          responsive: true,
+          maintainAspectRatio: true,
+          plugins: { legend: { display: false }, tooltip: { enabled: false } }
+        },
+        plugins: [centerTextPlugin]
+      });
+    }
+
+    createDonut('chartTotal', totalPct, C.accent, C.track);
+    createDonut('chartLabor', laborPct, C.ok, C.track);
+    createDonut('chartMaterial', materialPct, C.warn, C.track);
+
+    var labels = DATA.categories.labels || [];
+    var budget = DATA.categories.budget || [];
+    var executed = DATA.categories.executed || [];
+    var shortLabels = labels.map(function (l) { return shortLabel(l, 28); });
+
+    new Chart(document.getElementById('chartCategories'), {
+      type: 'bar',
+      data: {
+        labels: shortLabels,
+        datasets: [
+          { label: 'Ejecutado', data: executed, backgroundColor: C.accent, borderRadius: 4 },
+          { label: 'Presupuesto', data: budget, backgroundColor: C.accentSoft, borderRadius: 4 }
+        ]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: 'top',
+            labels: { color: C.muted, font: { weight: '600', size: 11 } }
+          },
+          tooltip: {
+            backgroundColor: 'rgba(18, 22, 31, 0.95)',
+            borderColor: C.track,
+            borderWidth: 1,
+            titleColor: C.ink,
+            bodyColor: C.muted,
+            callbacks: {
+              title: function (items) {
+                var i = items[0].dataIndex;
+                return labels[i] || items[0].label;
+              },
+              label: function (ctx) {
+                return ctx.dataset.label + ': ' + formatMoney(ctx.raw);
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: { color: C.track },
+            ticks: { color: C.muted, callback: function (v) { return formatMoney(v); }, maxTicksLimit: 6 }
+          },
+          y: {
+            grid: { display: false },
+            ticks: { color: C.muted, font: { size: 11 } }
+          }
+        }
+      }
+    });
+
+  } catch (e) {
+    showError(e.message);
+  }
+
+})();
+</script>
+</body>
+</html>
