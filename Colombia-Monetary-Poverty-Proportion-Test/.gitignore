@@ -1,0 +1,16 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Jupyter / IPython (project-local caches)
+.jupyter/
+.ipython/
+.ipynb_checkpoints/
+
+# matplotlib cache
+.mplcache/
+
+# OS
+.DS_Store
